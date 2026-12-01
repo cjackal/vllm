@@ -312,6 +312,7 @@ class TestBuildEngineInputSkipMmCache:
         assert meta_item is not None
         assert meta_item["meta"] is meta_elem
         assert meta_elem.skip_mm_cache is False
+        assert engine_input["mm_metadata_only"] == {"image": {0}}
 
     @pytest.mark.asyncio
     async def test_mixed_rendered_features_and_content_parts_keep_skip_per_feature(

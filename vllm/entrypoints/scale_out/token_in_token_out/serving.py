@@ -547,12 +547,8 @@ class ServingTokens(GenerateBaseServing):
         features = request.features
         reservations = mm_reservations if mm_reservations is not None else []
 
-        kv_only_items = (
-            features.metadata_only_indices()
-            if features and not request.ec_transfer_params
-            else {}
-        )
-        if kv_only_items:
+        metadata_only_items = features.metadata_only_indices() if features else {}
+        if metadata_only_items and not request.ec_transfer_params:
             kv_config = self.engine_client.vllm_config.kv_transfer_config
             mm_config = self.model_config.multimodal_config
             if (
@@ -685,8 +681,8 @@ class ServingTokens(GenerateBaseServing):
                 mm_placeholders=mm_placeholders,
                 cache_salt=request.cache_salt,
             )
-            if kv_only_items:
-                engine_input["mm_metadata_only"] = kv_only_items
+            if metadata_only_items:
+                engine_input["mm_metadata_only"] = metadata_only_items
         elif not request.content_parts:
             (engine_input,) = await self.online_renderer.preprocess_completion(
                 request,
