@@ -61,13 +61,13 @@ DcpShardQPlanner = Callable[
 
 def _token_bytes(spec: KVCacheSpec, index_bytes: int) -> tuple[int, int]:
     """(MLA, indexer) cache bytes per token of layers DCP ShardQ can gather,
-    or (0, 0): one-byte MLA entries in blocks of whole pages, and an indexer
-    entry of `index_bytes`."""
+    or (0, 0): one-byte MLA entries in blocks of whole pages, and indexer
+    entries of `index_bytes` (0: the layers reuse other layers' top-k)."""
     if (
         not isinstance(spec, MLAAttentionSpec)
         or get_dtype_size(spec.dtype) != 1
         or spec.block_size % PAGE_TOKENS
-        or index_bytes % 16 != INDEX_SCALE_BYTES
+        or (index_bytes and index_bytes % 16 != INDEX_SCALE_BYTES)
     ):
         return 0, 0
     return spec.state_content_size_bytes, index_bytes
@@ -128,7 +128,9 @@ def reserve_dcp_shardq(mla_layer: "MLAAttention", device: torch.device) -> None:
         mla_layer.get_kv_cache_config(vllm_config).spec,
         mla_layer.shardq_index_entry_bytes,
     )
-    if not mla_bytes:
+    # A layer without an indexer reuses an indexer layer's top-k; that layer
+    # sizes the workspace for both caches.
+    if not index_bytes:
         return
     _workspace(
         workspace_pages(vllm_config) * PAGE_TOKENS * (mla_bytes + index_bytes), device
