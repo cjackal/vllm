@@ -32,7 +32,7 @@ def decode_deepstream(
     total_frames, original_fps, duration, _width, _height, codec = probe_metadata(data)
     check_frame_pixel_limit(_width, _height)
     source = loader_cls._prepare_source(
-        VideoSourceMetadata(total_frames, original_fps, duration)
+        VideoSourceMetadata.from_container(total_frames, original_fps, duration)
     )
     frame_idx = loader_cls.compute_frames_index_to_sample(
         source=source, target=target, **sampling_kwargs

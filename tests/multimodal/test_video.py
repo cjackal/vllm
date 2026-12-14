@@ -47,6 +47,7 @@ from vllm.multimodal.video_decoders.pynvvideocodec import (
     _pynv_decoder_pool,
     _sample_nearest_keyframes,
 )
+from vllm.multimodal.video_decoders.torchcodec import TorchCodecVideoBackendMixin
 from vllm.platforms import current_platform
 from vllm.transformers_utils.processor import get_video_processor_cls_name_from_config
 
@@ -2262,6 +2263,26 @@ def test_glm46v_duration_estimation_from_fps():
     assert len(indices) > 0
     assert len(indices) % 2 == 0
     assert all(0 <= idx < 90 for idx in indices)
+
+
+def test_torchcodec_metadata_derives_missing_fps_from_duration():
+    """A container reporting a duration but no fps must not make fps-based samplers
+    collapse to frame 0 (or divide by zero)."""
+
+    class FakeDecoder:
+        class metadata:
+            num_frames = 100
+            average_fps = None
+            duration_seconds = 10.0
+
+    source = TorchCodecVideoBackendMixin.get_torchcodec_metadata(FakeDecoder())
+    assert source == VideoSourceMetadata(100, 10.0, 10.0)
+
+    target = VideoTargetMetadata(num_frames=-1, fps=2, max_duration=300)
+    indices = DynamicVideoBackend.compute_frames_index_to_sample(
+        DynamicVideoBackend._prepare_source(source), target
+    )
+    assert indices == list(range(0, 100, 5))
 
 
 class TestGLMGASamplingCaps:

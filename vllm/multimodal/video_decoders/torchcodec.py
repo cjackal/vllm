@@ -106,7 +106,7 @@ class TorchCodecVideoBackendMixin:
         duration = float(md.duration_seconds) if md.duration_seconds else 0.0
         if total_frames == 0 and duration > 0 and fps > 0:
             total_frames = int(duration * fps)
-        return VideoSourceMetadata(total_frames, fps, duration)
+        return VideoSourceMetadata.from_container(total_frames, fps, duration)
 
     @staticmethod
     def decode_torchcodec_frames(

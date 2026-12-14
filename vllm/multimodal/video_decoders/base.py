@@ -27,6 +27,14 @@ class VideoSourceMetadata(NamedTuple):
     original_fps: float
     duration: float
 
+    @classmethod
+    def from_container(
+        cls, total_frames_num: int, original_fps: float, duration: float
+    ) -> "VideoSourceMetadata":
+        if original_fps <= 0 < duration:
+            original_fps = total_frames_num / duration
+        return cls(total_frames_num, original_fps, duration)
+
 
 def check_frame_pixel_limit(width: int, height: int) -> None:
     """Reject video frames exceeding `VLLM_MAX_IMAGE_PIXELS`."""

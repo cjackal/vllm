@@ -525,7 +525,9 @@ class PyNvVideoCodecVideoBackendMixin:
             if width <= 0 or height <= 0:
                 raise ValueError("Could not determine video dimensions")
             return PyNvVideoCodecSourceMetadata(
-                source=VideoSourceMetadata(total_frames_num, original_fps, duration),
+                source=VideoSourceMetadata.from_container(
+                    total_frames_num, original_fps, duration
+                ),
                 width=width,
                 height=height,
                 key_frame_indices=key_frame_indices,
