@@ -1,0 +1,61 @@
+diff --git a/vllm/v1/worker/gpu/spec_decode/dflash/speculator.py b/vllm/v1/worker/gpu/spec_decode/dflash/speculator.py
+index 0a83a96..11f0c9d 100644
+--- a/vllm/v1/worker/gpu/spec_decode/dflash/speculator.py
++++ b/vllm/v1/worker/gpu/spec_decode/dflash/speculator.py
+@@ -1039,6 +1039,56 @@ def _prepare_dflash_inputs_kernel(
+         tl.store(out_seeds_ptr + req_state_idx, tl.load(seeds_ptr + req_state_idx))
+ 
+ 
++# --- DIAG (do not commit): log every new specialization of the kernel above,
++# as Triton keys it, with the argument that differs from the closest earlier one.
++_diag_seen: list[dict[str, str]] = []
++
++
++def _diag_spec(v) -> str:
++    if isinstance(v, torch.Tensor):
++        align = "D" if v.data_ptr() % 16 == 0 else "UNALIGNED"
++        return f"{v.dtype}/{align}/contig={v.is_contiguous()}"
++    if isinstance(v, bool) or not isinstance(v, int):
++        return f"{type(v).__name__}:{v!r}"
++    width = "i32" if -(2**31) <= v < 2**31 else "i64"
++    kind = "==1" if v == 1 else "D" if v % 16 == 0 else "-"
++    return f"{type(v).__name__}/{width}/{kind}"
++
++
++def _diag_hook(*args, **kwargs) -> None:
++    import traceback
++
++    from vllm.utils import jit_monitor
++
++    names = _prepare_dflash_inputs_kernel.arg_names
++    spec = {n: _diag_spec(v) for n, v in zip(names, args)}
++    spec |= {k: _diag_spec(v) for k, v in kwargs.items()}
++    spec["num_reqs"] = "(do_not_specialize)"
++    if spec in _diag_seen:
++        return
++    base = min(
++        _diag_seen,
++        key=lambda s: sum(s.get(k) != v for k, v in spec.items()),
++        default={},
++    )
++    diff = {k: f"{base.get(k)} -> {v}" for k, v in spec.items() if base.get(k) != v}
++    raw = {n: v for n, v in zip(names, args) if not isinstance(v, torch.Tensor)}
++    logger.warning(
++        "DIAG _prepare_dflash_inputs_kernel variant #%d (monitor_active=%s)\n"
++        "  diff vs closest earlier variant: %s\n  scalar values: %s\n  stack:\n%s",
++        len(_diag_seen),
++        jit_monitor.is_active(),
++        diff,
++        raw,
++        "".join(traceback.format_stack(limit=10)[:-1]),
++    )
++    _diag_seen.append(spec)
++
++
++_prepare_dflash_inputs_kernel.add_pre_run_hook(_diag_hook)
++# --- END DIAG
++
++
+ def prepare_dflash_inputs(
+     input_buffers: InputBuffers,
+     query_slot_mapping: torch.Tensor,
