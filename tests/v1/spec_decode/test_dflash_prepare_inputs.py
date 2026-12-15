@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
 
+from functools import partial
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -33,6 +34,7 @@ def _run_prepare(
     num_scheduled_tokens: int = 4,
     attn_groups: list | None = None,
     draft_temperature: float | None = None,
+    num_speculative_tokens: int | None = None,
 ):
     device = torch.device(current_platform.device_type)
     max_num_reqs = 4
@@ -103,6 +105,8 @@ def _run_prepare(
         seeds=seeds,
         hidden_states=torch.zeros(4, 1, device=device),
         prepare_context_anchor=lambda *args: None,
+        _store_hidden_states=lambda *args, **kwargs: None,
+        _precompute_context_kv=lambda *args, **kwargs: None,
         model_state=SimpleNamespace(prepare_draft_inputs=lambda shared, groups: False),
         query_cudagraph_manager=None,
         dp_size=1,
@@ -129,15 +133,18 @@ def _run_prepare(
         max_model_len=128,
         sample_from_anchor=True,
         context_kv_only=False,
-    )
-    with (
-        patch(
-            "vllm.v1.worker.gpu.spec_decode.dflash.speculator.dispatch_cg_and_sync_dp",
-            side_effect=InputsPrepared,
+        enable_adaptive_verification=False,
+        model=SimpleNamespace(
+            precompute_and_store_context_kv=lambda *args, **kwargs: None
         ),
-        pytest.raises(InputsPrepared),
+        draft_tokens=torch.zeros(max_num_reqs, device=device)
+    )
+    with patch(
+        "vllm.v1.worker.gpu.spec_decode.dflash.speculator.dispatch_cg_and_sync_dp",
+        side_effect=InputsPrepared,
     ):
-        DFlashSpeculator.propose(
+        propose = partial(
+            DFlashSpeculator.propose,
             draft,
             input_batch,
             {},
@@ -151,6 +158,11 @@ def _run_prepare(
             input_temperature,
             input_seeds,
         )
+        if num_speculative_tokens == 0:
+            propose(num_speculative_tokens=0)
+        else:
+            with pytest.raises(InputsPrepared):
+                propose()
     torch.accelerator.synchronize()
     return SimpleNamespace(
         input_buffers=input_buffers,
@@ -283,4 +295,6 @@ def test_prepare_dflash_inputs_compiles_once_for_all_query_lengths():
     _run_prepare(**kwargs)
     warmed = compiled_variants()
     _run_prepare(**kwargs, num_scheduled_tokens=300)
+    assert compiled_variants() == warmed
+    _run_prepare(**kwargs, num_scheduled_tokens=0)
     assert compiled_variants() == warmed
