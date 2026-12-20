@@ -573,6 +573,7 @@ class InternVLChatModel(
     SupportsEncoderCudaGraph,
 ):
     supports_encoder_tp_data = True
+    supports_encoder_tp_uneven_heads = True
     supports_tower_connector_lora = True
     supports_mm_device_do_normalize = True
 

@@ -1828,6 +1828,7 @@ class VllmConfig:
 
         self._resolve_specialized_decode_switch()
         self._resolve_mm_encoder_only()
+        self._resolve_mm_encoder_tp_mode()
 
         if (
             self.model_share_config is not None
@@ -3470,6 +3471,38 @@ class VllmConfig:
                 "An EC producer-only instance requires a multimodal model."
             )
         mm_config.mm_encoder_only = True
+
+    def _resolve_mm_encoder_tp_mode(self) -> None:
+        """Split encoder inputs instead of weights if TP cannot split the heads."""
+        model_config = self.model_config
+        if model_config is None or model_config.multimodal_config is None:
+            return
+        mm_config = model_config.multimodal_config
+        model_info = model_config._model_info
+        if (
+            mm_config.mm_encoder_tp_mode == "data"
+            or not model_info.supports_multimodal_encoder_tp_data
+            or model_info.supports_encoder_tp_uneven_heads
+        ):
+            return
+
+        vision_config = getattr(model_config.hf_config, "vision_config", None)
+        num_heads = (
+            getattr(vision_config, "num_heads", None)
+            or getattr(vision_config, "num_attention_heads", None)
+            or getattr(vision_config, "heads", None)
+        )
+        tp_size = self.parallel_config.tensor_parallel_size
+        if num_heads is None or num_heads % tp_size == 0:
+            return
+
+        logger.warning(
+            "The %d vision attention heads are not divisible by "
+            "tensor_parallel_size=%d. Falling back to `--mm-encoder-tp-mode data`.",
+            num_heads,
+            tp_size,
+        )
+        mm_config.mm_encoder_tp_mode = "data"
 
     def _resolve_mm_processor_device(self) -> None:
         """Settle `--mm-processor-device=auto` now that the EC role is known.

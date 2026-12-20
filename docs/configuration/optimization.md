@@ -391,6 +391,8 @@ llm = LLM(
 Batch-level DP needs to be implemented on a per-model basis,
 and enabled by setting `supports_encoder_tp_data = True` in the model class.
 Regardless, you need to set `mm_encoder_tp_mode="data"` in engine arguments to use this feature.
+The exception is when the TP size does not divide the number of vision attention heads:
+vLLM then enables batch-level DP automatically, unless the encoder handles such a head count itself.
 
 Known supported models (with implementation references and benchmarks where available):
 

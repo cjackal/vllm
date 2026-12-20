@@ -9,10 +9,13 @@ import torch
 from transformers import PreTrainedConfig
 
 from tests.models.utils import build_model_context
+from vllm.config.device import DeviceConfig
 from vllm.config.ec_transfer import ECRole, ECTransferConfig
 from vllm.config.kv_transfer import KVTransferConfig
+from vllm.config.lora import LoRAConfig
 from vllm.config.model import ModelConfig
 from vllm.config.multimodal import MultiModalConfig
+from vllm.config.parallel import ParallelConfig
 from vllm.config.utils import hash_config
 from vllm.config.vllm import VllmConfig
 from vllm.transformers_utils.model_arch_config_convertor import (
@@ -672,6 +675,42 @@ def test_ec_producer_only_enables_mm_encoder_only(
     VllmConfig._resolve_mm_encoder_only(vllm_config)
 
     assert mm_config.mm_encoder_only is expected
+
+
+def _encoder_tp_mode(
+    model: str, tp_size: int, lora_config: LoRAConfig | None = None
+) -> str:
+    vllm_config = VllmConfig(
+        model_config=ModelConfig(model),
+        device_config=DeviceConfig(device="cpu"),
+        parallel_config=ParallelConfig(
+            tensor_parallel_size=tp_size, distributed_executor_backend="mp"
+        ),
+        lora_config=lora_config,
+    )
+    return vllm_config.model_config.get_multimodal_config().mm_encoder_tp_mode
+
+
+@pytest.mark.parametrize(
+    ("model", "tp_size", "expected"),
+    [
+        # Both models have 12 vision heads and 8 text heads.
+        ("Qwen/Qwen3.5-0.8B", 4, "weights"),
+        ("Qwen/Qwen3.5-0.8B", 8, "data"),
+        # The encoder does not split its weights.
+        ("google/gemma-4-E2B-it", 8, "weights"),
+    ],
+)
+def test_encoder_tp_mode_follows_vision_heads(model: str, tp_size: int, expected: str):
+    assert _encoder_tp_mode(model, tp_size) == expected
+
+
+def test_encoder_tp_mode_fallback_rejects_tower_lora():
+    """Tower LoRA maps the whole batch, but each rank encodes a subset of it."""
+    with pytest.raises(ValueError, match="--mm-encoder-tp-mode data"):
+        _encoder_tp_mode(
+            "Qwen/Qwen3.5-0.8B", 8, LoRAConfig(enable_tower_connector_lora=True)
+        )
 
 
 @pytest.mark.parametrize(

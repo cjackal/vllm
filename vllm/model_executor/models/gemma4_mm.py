@@ -1602,6 +1602,7 @@ class Gemma4ForConditionalGeneration(
     SupportsEncoderCudaGraph,
 ):
     supports_encoder_tp_data = True
+    supports_encoder_tp_uneven_heads = True
     is_3d_moe_weight: ClassVar[bool] = True
     # Gemma4 clamps mm_prefix bidirectional ranges to the sliding window
     # in-kernel (HF's (causal OR blockwise) AND sliding_window). The model

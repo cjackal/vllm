@@ -238,6 +238,13 @@ class SupportsMultiModal(SupportsMultiModalEmbeddings, Protocol):
     `multimodal_config.mm_encoder_tp_mode="data"`.
     """
 
+    supports_encoder_tp_uneven_heads: ClassVar[bool] = False
+    """
+    A flag that indicates whether the vision encoder supports
+    `multimodal_config.mm_encoder_tp_mode="weights"` when its attention heads are
+    not divisible by the tensor parallel size.
+    """
+
     supports_mm_device_do_normalize: ClassVar[bool] = False
     """
     A flag that indicates whether this model supports

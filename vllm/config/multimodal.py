@@ -422,6 +422,8 @@ class MultiModalConfig:
 
     - `"weights"`: Within the same vLLM engine, split the weights of
       each layer across TP ranks. (default TP behavior)
+      Falls back to `"data"`, if the encoder supports it, when the number of
+      vision attention heads is not divisible by the TP size.
     - `"data"`: Within the same vLLM engine, split the batched input data
       across TP ranks to process the data in parallel, while hosting
       the full weights on each TP rank.

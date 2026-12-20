@@ -1048,6 +1048,7 @@ class _ModelInfo:
     supports_multimodal_raw_input_only: bool
     requires_raw_input_tokens: bool
     supports_multimodal_encoder_tp_data: bool
+    supports_encoder_tp_uneven_heads: bool
     supports_pp: bool
     supports_lora: bool
     supports_hc_sp: bool
@@ -1082,6 +1083,9 @@ class _ModelInfo:
             requires_raw_input_tokens=requires_raw_input_tokens(model),
             supports_multimodal_encoder_tp_data=supports_multimodal_encoder_tp_data(
                 model
+            ),
+            supports_encoder_tp_uneven_heads=getattr(
+                model, "supports_encoder_tp_uneven_heads", False
             ),
             supports_pp=supports_pp(model),
             supports_lora=supports_lora(model),
