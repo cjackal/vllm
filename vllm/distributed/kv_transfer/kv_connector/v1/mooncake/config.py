@@ -12,6 +12,8 @@ from enum import Enum, auto
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
+from vllm.distributed.utils import device_name_for_current_gpu
+
 if TYPE_CHECKING:
     from vllm.config import KVTransferConfig
 
@@ -333,7 +335,7 @@ def resolve_worker_config(
         connector=connector,
         transfer_engine=engine,
         mooncake_protocol=r.resolve("mooncake_protocol", _DEFAULT_PROTOCOL),
-        device_name=r.resolve("device_name", ""),
+        device_name=r.resolve("device_name", "", device_name_for_current_gpu),
         num_workers=workers,
         bootstrap_server_address=address,
         bootstrap_port=port,

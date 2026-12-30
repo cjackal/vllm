@@ -56,10 +56,12 @@ Create a JSON configuration file (e.g., `mooncake_config.json`):
   Store provider owns the memory pool and (optionally) the SSD tier.
 - `protocol`: Use `"rdma"` for best performance. `"tcp"` works as a fallback.
   `"nvlink"` is used by the opt-in [EGM deployment](#standalone-egm-over-nvlink).
-- `device_name_per_gpu`: Optional list of RDMA device names indexed by
-  physical GPU ID, such as `["rdma0", "rdma1", ...]`. Each rank's store client
-  uses only its own GPU's entry, which may list several devices separated by
-  commas. Set it instead of `device_name` to give each GPU its local NIC.
+- `device_name`: Comma-separated RDMA device names. To give each GPU its local
+  NIC, pass a dict keyed by physical GPU ID, such as
+  `{"0": "rdma0", "1": "rdma1"}`. Each rank's store client uses only its own
+  GPU's entry, which may list several devices separated by commas.
+- `device_name_per_gpu`: List form of a `device_name` dict, indexed by physical
+  GPU ID, such as `["rdma0", "rdma1", ...]`. Set one or the other.
 - `global_segment_size`: CPU memory contributed to the distributed pool (per
   GPU). Must be `> 0` in `embedded` mode and `0` in `standalone-store` mode.
 - `local_buffer_size`: Private buffer for this node's own operations (per GPU).

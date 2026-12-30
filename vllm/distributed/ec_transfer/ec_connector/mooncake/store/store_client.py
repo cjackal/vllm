@@ -24,9 +24,9 @@ from vllm.distributed.ec_transfer.ec_connector.mooncake.store.data import (
 )
 from vllm.distributed.mooncake_store import (
     MooncakeStoreConfig,
-    _device_name_for_current_gpu,
     setup_mooncake_store,
 )
+from vllm.distributed.utils import device_name_for_current_gpu
 from vllm.logger import init_logger
 from vllm.platforms import current_platform
 from vllm.utils.network_utils import get_ip
@@ -141,7 +141,7 @@ def create_mooncake_embedding_store_client(
             config.global_segment_size,
             config.local_buffer_size,
             config.protocol,
-            _device_name_for_current_gpu(config),
+            device_name_for_current_gpu(config.device_name),
             config.master_server_address,
             enable_ssd_offload=True,
             tenant_id=config.tenant_id,

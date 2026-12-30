@@ -69,6 +69,7 @@ from vllm.distributed.kv_transfer.kv_connector.v1.nixl.utils import (
     _is_ssm_spec,
     get_dcp_replicated_group_ids,
     get_representative_spec_type,
+    get_ucx_backend_params,
     kv_lease_extension,
     zmq_ctx,
 )
@@ -720,8 +721,9 @@ class NixlBaseConnectorWorker:
             )
 
         # Extra UCX backend init params, e.g. {"ucx_error_handling_mode": "none"}.
-        params = self.kv_transfer_config.get_from_extra_config("ucx_backend_params", {})
-        ucx_backend_params = {k: str(v) for k, v in params.items()}
+        ucx_backend_params = get_ucx_backend_params(
+            self.kv_transfer_config, self.nixl_backends
+        )
         sleep_mode = vllm_config.model_config.enable_sleep_mode and config is not None
         # With UCX params, create every backend here, in the configured order.
         explicit_backends = (config is not None and not sleep_mode) and (

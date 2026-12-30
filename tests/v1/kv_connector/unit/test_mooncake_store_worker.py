@@ -881,6 +881,9 @@ def test_default_local_buffer_size_matches_pr40900():
     ("store_config", "physical_gpu", "expected"),
     [
         ({"device_name": "mlx5_0,mlx5_1"}, None, "mlx5_0,mlx5_1"),
+        ({"device_name": {"0": "rdma0", "1": "rdma1,rdma2"}}, 1, "rdma1,rdma2"),
+        ({"device_name": {"0": "rdma0", "1": "rdma1"}}, 2, ValueError),
+        ({"device_name": {"2": " "}}, 2, ValueError),
         ({"device_name_per_gpu": ["rdma0", "rdma1,rdma2"]}, 1, "rdma1,rdma2"),
         ({"device_name_per_gpu": ["rdma0", "rdma1"]}, 2, ValueError),
     ],

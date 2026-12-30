@@ -88,6 +88,7 @@ from vllm.distributed.kv_transfer.kv_connector.v1.mooncake.transfer_plan import 
     _contiguous_runs,
     _normalize_paired_block_order,
 )
+from vllm.platforms import current_platform
 from vllm.utils.network_utils import make_zmq_socket
 from vllm.v1.attention.backends.rocm_aiter_fa import AiterFlashAttentionBackend
 from vllm.v1.core.kv_cache_planning import (
@@ -4576,6 +4577,16 @@ def test_config_sources_and_scope():
         cfg.device_name = "other"
     with pytest.raises(TypeError):
         operator.setitem(cfg.sources, "device_name", ())
+
+
+def test_config_device_name_is_the_current_gpus(monkeypatch):
+    monkeypatch.setattr(torch.accelerator, "current_device_index", lambda: 1)
+    monkeypatch.setenv(current_platform.device_control_env_var, "2,3")
+    cfg, _ = _resolve_settings({"device_name": {"1": "mlx5_1", "3": "mlx5_3"}})
+    assert cfg.device_name == "mlx5_3"
+    assert cfg.sources["device_name"][-1] == ConfigSource(
+        "kv_connector_extra_config", "mlx5_3", ConfigMarker.OPAQUE
+    )
 
 
 @pytest.mark.parametrize("value,expected", [(True, 1.0), ("30", 30.0), (2.5, 2.5)])

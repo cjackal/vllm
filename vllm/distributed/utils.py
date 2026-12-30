@@ -57,6 +57,24 @@ def ensure_divisibility(numerator, denominator):
     )
 
 
+def device_name_for_current_gpu(device_name: str | dict[str, str]) -> str:
+    """Resolve a `device_name` setting to the current GPU's RDMA devices."""
+    if not isinstance(device_name, dict):
+        return device_name
+
+    from vllm.platforms import current_platform
+
+    gpu = current_platform.visible_device_id_to_physical_device_id(
+        torch.accelerator.current_device_index()
+    )
+    name = device_name.get(str(gpu))
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(
+            f"device_name has no entry for physical GPU {gpu}: {device_name}"
+        )
+    return name
+
+
 # P2P tags [base, base + log2(group size) + 1] are reserved for cpu_all_reduce_.
 _CPU_ALL_REDUCE_TAG_BASE = 27100
 

@@ -9,6 +9,8 @@ from typing import Any, Literal, Self
 
 import regex as re
 
+from vllm.distributed.utils import device_name_for_current_gpu
+
 DEFAULT_GLOBAL_SEGMENT_SIZE = 4 * 1024 * 1024 * 1024  # 4 GiB
 DEFAULT_LOCAL_BUFFER_SIZE = 4 * 1024 * 1024 * 1024  # 4 GiB
 DEFAULT_TENANT_ID = "default"
@@ -30,14 +32,13 @@ class MooncakeStoreConfig:
     metadata_server: str
     master_server_address: str
     protocol: str
-    device_name: str
+    device_name: str | dict[str, str]
     mode: MooncakeMode = "embedded"
     global_segment_size: int = DEFAULT_GLOBAL_SEGMENT_SIZE
     local_buffer_size: int = DEFAULT_LOCAL_BUFFER_SIZE
     enable_offload: bool = False
     tenant_id: str = DEFAULT_TENANT_ID
-    # ``device_name`` of each physical GPU's store client, indexed by
-    # physical GPU ID. Replaces ``device_name`` when set.
+    # List form of a `device_name` dict, folded into `device_name` when set.
     device_name_per_gpu: list[str] | None = None
 
     def __post_init__(self) -> None:
@@ -55,6 +56,8 @@ class MooncakeStoreConfig:
                 raise ValueError(
                     "device_name_per_gpu must be a non-empty list of device names"
                 )
+            self.device_name = {str(gpu): name for gpu, name in enumerate(names)}
+            self.device_name_per_gpu = None
         if self.local_buffer_size <= 0:
             raise ValueError("local_buffer_size must be > 0")
         if self.mode == "embedded" and self.global_segment_size == 0:
@@ -144,21 +147,6 @@ def _parse_size(value: Any) -> int:
     return int(numeric_value * multiplier)
 
 
-def _device_name_for_current_gpu(config: MooncakeStoreConfig) -> str:
-    if config.device_name_per_gpu is None:
-        return config.device_name
-    import torch
-
-    from vllm.platforms import current_platform
-
-    gpu = current_platform.visible_device_id_to_physical_device_id(
-        torch.accelerator.current_device_index()
-    )
-    if gpu >= len(config.device_name_per_gpu):
-        raise ValueError(f"device_name_per_gpu has no entry for physical GPU {gpu}")
-    return config.device_name_per_gpu[gpu]
-
-
 def setup_mooncake_store(
     store: Any,
     config: MooncakeStoreConfig,
@@ -187,7 +175,9 @@ def setup_mooncake_store(
         setup_kwargs["tenant_id"] = config.tenant_id
     if engine is not None:
         setup_kwargs["engine"] = engine
-    rdma_devices = "" if engine is not None else _device_name_for_current_gpu(config)
+    rdma_devices = (
+        "" if engine is not None else device_name_for_current_gpu(config.device_name)
+    )
     try:
         ret = store.setup(
             local_hostname,

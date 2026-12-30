@@ -74,6 +74,9 @@ from vllm.distributed.kv_transfer.kv_connector.v1.nixl.metadata import (
     ReqMeta,
     compute_nixl_compatibility_hash,
 )
+from vllm.distributed.kv_transfer.kv_connector.v1.nixl.utils import (
+    get_ucx_backend_params,
+)
 from vllm.distributed.kv_transfer.kv_transfer_state import (
     ensure_kv_transfer_shutdown,
     has_kv_transfer_group,
@@ -5690,6 +5693,36 @@ def test_ucx_backend_params(dist_init, extra_config, agent_backends, created_bac
     wrapper = connector.connector_worker.nixl_wrapper
     assert wrapper.config.backends == agent_backends
     assert wrapper.created_backends == created_backends
+
+
+def test_ucx_device_list_is_the_current_gpus(monkeypatch):
+    monkeypatch.setattr(torch.accelerator, "current_device_index", lambda: 1)
+    monkeypatch.setenv(current_platform.device_control_env_var, "2,3")
+    config = KVTransferConfig(
+        kv_connector_extra_config={"device_name": {"1": "mlx5_1", "3": "mlx5_3"}}
+    )
+    assert get_ucx_backend_params(config, ["UCX"]) == {"device_list": "mlx5_3"}
+
+
+@pytest.mark.parametrize(
+    "extra_config, backends, match",
+    [
+        ({"device_name": "mlx5_0"}, ["LIBFABRIC"], "requires the UCX backend"),
+        ({"device_name": "mlx5_0:1"}, ["UCX"], "takes no port"),
+        (
+            {
+                "device_name": "mlx5_0",
+                "ucx_backend_params": {"device_list": "mlx5_1"},
+            },
+            ["UCX"],
+            "not both",
+        ),
+    ],
+)
+def test_ucx_device_name_rejects_what_nixl_would_drop(extra_config, backends, match):
+    config = KVTransferConfig(kv_connector_extra_config=extra_config)
+    with pytest.raises(ValueError, match=match):
+        get_ucx_backend_params(config, backends)
 
 
 @pytest.mark.parametrize("transfer_mode", ["pull", "push"])

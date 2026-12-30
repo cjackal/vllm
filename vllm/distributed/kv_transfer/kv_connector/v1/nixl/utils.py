@@ -8,7 +8,9 @@ from typing import Any
 
 import zmq
 
+from vllm.config import KVTransferConfig
 from vllm.distributed.kv_transfer.kv_connector.v1.nixl.metadata import TransferId
+from vllm.distributed.utils import device_name_for_current_gpu
 from vllm.platforms import current_platform
 from vllm.utils.network_utils import make_zmq_socket
 from vllm.v1.kv_cache_interface import (
@@ -53,6 +55,27 @@ def zmq_ctx(socket_type: Any, addr: str) -> Generator[zmq.Socket]:
     finally:
         if ctx is not None:
             ctx.destroy(linger=0)
+
+
+def get_ucx_backend_params(
+    kv_transfer_config: KVTransferConfig, backends: Sequence[str]
+) -> dict[str, str]:
+    """Return NIXL's UCX init params, passing `device_name` as `device_list`."""
+    extra = kv_transfer_config.kv_connector_extra_config
+    params = {k: str(v) for k, v in extra.get("ucx_backend_params", {}).items()}
+    device_name = device_name_for_current_gpu(extra.get("device_name", ""))
+    if not device_name:
+        return params
+    if "UCX" not in backends:
+        raise ValueError(f"device_name requires the UCX backend, got {backends}")
+    if "device_list" in params:
+        raise ValueError("set device_name or ucx_backend_params.device_list, not both")
+    if ":" in device_name:
+        raise ValueError(
+            f"device_name takes no port, NIXL uses port 1: got {device_name!r}"
+        )
+    params["device_list"] = ", ".join(n.strip() for n in device_name.split(","))
+    return params
 
 
 def get_representative_spec_type(group: KVCacheGroup) -> type[KVCacheSpec]:

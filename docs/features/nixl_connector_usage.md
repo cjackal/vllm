@@ -78,6 +78,21 @@ vllm serve <MODEL> \
   }'
 ```
 
+#### Selecting RDMA devices per GPU
+
+`UCX_NET_DEVICES` applies to every UCX user in the process and to every GPU. To choose the RDMA devices of this connector only, set `kv_connector_extra_config.device_name` to comma-separated device names, or to a dict keyed by physical GPU ID to give each GPU its local NIC:
+
+```bash
+vllm serve <MODEL> \
+  --kv-transfer-config '{
+    "kv_connector":"NixlConnector",
+    "kv_role":"kv_both",
+    "kv_connector_extra_config":{"device_name":{"0":"mlx5_0","1":"mlx5_1"}}
+  }'
+```
+
+It requires the UCX backend and overrides `UCX_NET_DEVICES`.
+
 #### Extensible KV cache
 
 The extensible KV cache (`--enable-extensible-kv-cache`) maps the KV cache with the driver's virtual memory API. Within a host, UCX can only reach that memory over NVLink through a CUDA fabric handle, which takes an IMEX channel; without one it falls back to TCP. So with NIXL on device memory and no channel, vLLM leaves the extensible KV cache off.
