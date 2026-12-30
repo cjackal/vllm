@@ -58,6 +58,7 @@ from vllm.distributed.ec_transfer.ec_connector.mooncake.transfer import (
     MooncakeTransfer,
     ensure_mooncake_available,
 )
+from vllm.distributed.utils import device_name_for_current_gpu
 from vllm.logger import init_logger
 from vllm.utils.network_utils import get_ip
 
@@ -142,7 +143,11 @@ class ECMooncakeWorker:
         self._buffer_device = config.buffer_device
         self._control_host = config.control_host
         self._control_port = config.control_port
-        self._transfer = MooncakeTransfer(get_ip(), config.protocol)
+        self._transfer = MooncakeTransfer(
+            get_ip(),
+            config.protocol,
+            device_name_for_current_gpu(config.device_name),
+        )
         self._consumer_memory = ConsumerMemoryPool(
             config.pool_size,
             self._transfer,

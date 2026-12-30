@@ -38,6 +38,7 @@ from vllm.distributed.ec_transfer.ec_connector.mooncake.store.data import (
     make_embedding_key,
 )
 from vllm.multimodal.inputs import PlaceholderRange
+from vllm.platforms import current_platform
 from vllm.v1.core.sched.output import SchedulerOutput
 
 pytestmark = pytest.mark.cpu_test
@@ -1389,6 +1390,34 @@ def mooncake_source_transport(monkeypatch):
         yield transport, engine
     finally:
         transport.close()
+
+
+def test_p2p_engine_opens_the_workers_gpu_devices(monkeypatch):
+    """The engine starts later, on a thread whose current GPU is another one."""
+    from vllm.distributed.ec_transfer.ec_connector.mooncake import transfer, worker
+
+    opened = []
+
+    class Engine(MemoryTransferEngine):
+        def initialize(self, *args):
+            opened.append(args[3])
+            return 0
+
+    config = create_ec_vllm_config(ec_role="ec_producer")
+    config.ec_transfer_config.ec_connector_extra_config = {
+        "device_name": {"2": "mlx5_2", "3": "mlx5_3"}
+    }
+    monkeypatch.setattr(worker, "ensure_mooncake_available", lambda: None)
+    monkeypatch.setattr(transfer, "TransferEngine", Engine)
+    monkeypatch.setenv(current_platform.device_control_env_var, "2,3")
+    monkeypatch.setattr(torch.accelerator, "current_device_index", lambda: 1)
+    instance = worker.ECMooncakeWorker(config)
+    monkeypatch.setattr(torch.accelerator, "current_device_index", lambda: 0)
+    try:
+        instance._transfer.ensure_ready()
+    finally:
+        instance.close()
+    assert opened == ["mlx5_3"]
 
 
 @pytest.mark.parametrize("mode", ["new", "shared", "same-batch"])

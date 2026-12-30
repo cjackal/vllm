@@ -46,9 +46,10 @@ class _SourceRegistration:
 class MooncakeTransfer:
     """Own a lazy Mooncake engine and transient memory registrations."""
 
-    def __init__(self, hostname: str, protocol: str) -> None:
+    def __init__(self, hostname: str, protocol: str, device_name: str = "") -> None:
         self._hostname = hostname
         self._protocol = protocol
+        self._device_name = device_name
         self._engine: TransferEngine | None = None
         self._engine_lock = threading.Lock()
         self._registered_regions: dict[int, int] = {}
@@ -64,7 +65,9 @@ class MooncakeTransfer:
             if self._engine is not None:
                 return self._engine
             engine = TransferEngine()
-            ret = engine.initialize(self._hostname, "P2PHANDSHAKE", self._protocol, "")
+            ret = engine.initialize(
+                self._hostname, "P2PHANDSHAKE", self._protocol, self._device_name
+            )
             if ret != 0:
                 raise RuntimeError("Mooncake TransferEngine initialization failed.")
             self._engine = engine

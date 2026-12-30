@@ -88,6 +88,7 @@ class MooncakeECConfig:
     store_max_pending_bytes: int = 2 * 1024**3
     store_max_put_pool_bytes: int | None = None
     store_read_buffer_bytes: int = 128 * 1024**2
+    device_name: str | dict[str, str] = ""
 
     @classmethod
     def from_vllm_config(cls, vllm_config: VllmConfig) -> MooncakeECConfig:
@@ -166,6 +167,7 @@ class MooncakeECConfig:
             is_producer=ec_config.is_ec_producer,
             is_consumer=ec_config.is_ec_consumer,
             protocol=str(get("mooncake_protocol", "rdma")),
+            device_name=get("device_name", ""),
             buffer_device=str(ec_config.ec_buffer_device or "cuda").lower(),
             control_host=str(ec_config.ec_ip),
             control_port=control_port,

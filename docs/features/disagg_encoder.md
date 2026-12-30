@@ -645,6 +645,7 @@ Producer and consumer must use the same `mooncake_protocol`.
 | Setting | Where | Default | Notes |
 | --------- | ------- | --------- | ------- |
 | `mooncake_protocol` | `ec_connector_extra_config` | `rdma` | Set `tcp` when no verbs device is available. With TCP, also export `MC_FORCE_TCP=1`. |
+| `device_name` | `ec_connector_extra_config` | empty | RDMA devices to use, as a comma-separated list, or as a dict keyed by physical GPU ID to give each GPU its local NIC, such as `{"0": "mlx5_0", "1": "mlx5_1"}`. Empty leaves the choice to Mooncake. [Cross-encoder output reuse](#cross-encoder-output-reuse) reads its own `device_name` from `MOONCAKE_CONFIG_PATH`. |
 | `ec_ip` / `ec_port` | consumer `ECTransferConfig` | `127.0.0.1` / `14579` | ZMQ control host and base port. Each PCP/TP shard on the first pipeline stage listens on `ec_port + (dp_index * pcp_size + pcp_rank) * tp_size + tp_rank`. |
 | `ec_buffer_size` | `ECTransferConfig` | `1e9` | Registered receive arena on the consumer, in bytes. On an `ec_consumer`, proactive eviction makes slots reusable after the requests using them finish, subject to outstanding pushes needed by waiting requests. |
 | `control_timeout_s` | `ec_connector_extra_config` | `30` | Reservation RPC timeout. |
